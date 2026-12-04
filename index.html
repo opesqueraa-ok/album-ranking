@@ -514,7 +514,8 @@
 
 <!-- LOGIN SCREEN -->
 <div class="modal-overlay open" id="loginScreen" style="z-index:50000;">
-    <div class="modal-content" style="max-width:380px; padding:35px; flex-direction:column;">
+    <div class="modal-content" style="max-width:380px; padding:35px; flex-direction:column; position:relative;">
+        <button class="lang-toggle" data-no-i18n title="Switch to English" style="position:absolute; top:12px; right:12px; background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:11px;">🌐 English</button>
         <h2 style="margin:0 0 6px; text-align:center; font-family:'Lora',serif;">🔒 Album Rater</h2>
         <p style="color:var(--text-muted); font-size:13px; text-align:center; margin:0 0 25px;">Inicia sesión para acceder a tu biblioteca.</p>
         <button id="btnGoogleLogin" style="width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:white; color:#1f2937; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:700; font-size:14px;">
@@ -541,6 +542,7 @@
     <header>
         <h1>Album Rater <span class="badge">V2.1</span></h1>
         <div class="header-actions">
+            <button class="lang-toggle" data-no-i18n title="Switch to English">🌐 English</button>
             <button id="btnLoadLib" title="Cargar tu archivo .ara de biblioteca">📂 Load Library</button>
             <button id="btnSaveLib" class="success" title="Guardar toda la biblioteca como archivo .ara">💾 Save Library</button>
             <button id="btnLogout" class="danger" title="Cerrar sesión">🔒 Cerrar Sesión</button>
@@ -655,7 +657,7 @@
                 <div class="preview-wrapper">
                     <div class="graph-panel" id="graphContainer">
                         <div class="graph-header" style="display:flex; align-items:center; justify-content:center; gap:12px;">
-                            <span>Visual Rating (Arrastra los puntos)</span>
+                            <span>Calificación visual (Arrastra los puntos)</span>
                             <label style="display:flex; align-items:center; gap:5px; cursor:pointer; text-transform:none; letter-spacing:normal; font-weight:600;">
                                 <input type="checkbox" id="chkChartZoom" onchange="window.AlbumApp.toggleChartZoom(this.checked)"> 🔍 Zoom automático
                             </label>
@@ -873,6 +875,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="i18n.js"></script>
 
 <script>
 window.AlbumApp = (function() {
@@ -895,6 +898,8 @@ window.AlbumApp = (function() {
     let libraryDocRef = null;
 
     // ===================== STATE =====================
+    // Traduce textos que no pasan por el DOM (ej. tooltips de la gráfica) al idioma activo.
+    const tr = (s) => (window.ARA_I18N ? window.ARA_I18N.t(s) : s);
     let ratingChart = null;
     let lastRenderedMode = null;
     let dragSrcEl = null;
@@ -1553,7 +1558,7 @@ window.AlbumApp = (function() {
                 </div>
                 <div class="lib-card-body">
                     <div class="lib-card-artist">${a.artist || 'Unknown Artist'}</div>
-                    <div class="lib-card-album" title="${(a.album || '').replace(/"/g, '&quot;')}">${a.album || 'Unknown Album'}</div>
+                    <div class="lib-card-album" title="${(a.album || '').replace(/"/g, '&quot;')}">${a.album || tr('Álbum desconocido')}</div>
                     <div class="lib-card-meta">${a.released || '—'} · ${secsOf.get(a.id) ? '⏱️ ' + formatDuration(secsOf.get(a.id)) : `${trackCount} tracks`}</div>
                     <div class="lib-card-peak">${peakText(rank, peaks[a.id])}</div>
                     <div class="lib-card-actions">
@@ -2427,7 +2432,7 @@ window.AlbumApp = (function() {
         return {
             days: Math.round((next - today) / 86400000),
             age: next.getFullYear() - p.y,
-            label: next.toLocaleDateString('es', { day: 'numeric', month: 'long' }),
+            label: next.toLocaleDateString(window.ARA_I18N ? ARA_I18N.locale() : 'es', { day: 'numeric', month: 'long' }),
             p
         };
     }
@@ -2462,7 +2467,7 @@ window.AlbumApp = (function() {
             return;
         }
         const now = new Date();
-        const monthName = now.toLocaleDateString('es', { month: 'long' });
+        const monthName = now.toLocaleDateString(window.ARA_I18N ? ARA_I18N.locale() : 'es', { month: 'long' });
         const withDate = library.map(a => ({ a, info: anniversaryInfo(a) })).filter(x => x.info);
         const missing = library.filter(a => !parseReleaseDate(a.releaseDate));
 
@@ -2856,7 +2861,7 @@ window.AlbumApp = (function() {
             return `
                 <button class="tourn-band-btn" ${disabled} onclick="window.AlbumApp.selectTournamentBand('${band.id}')">
                     <div class="tourn-band-title">${band.label}</div>
-                    <div class="tourn-band-count">${count} canción${count === 1 ? '' : 'es'} disponible${count === 1 ? '' : 's'}</div>
+                    <div class="tourn-band-count">${count} ${count === 1 ? 'canción disponible' : 'canciones disponibles'}</div>
                 </button>`;
         }).join('');
 
@@ -4012,7 +4017,7 @@ window.AlbumApp = (function() {
                 <span class="track-num">${i+1}</span>
                 <input class="track-input-duration" type="text" value="${t.duration||''}" oninput="window.AlbumApp.updateTrack(${i},'duration',this.value)" style="width:45px;text-align:center;color:#888;font-size:12px;padding:12px 6px;">
                 <input class="track-input-name" type="text" value="${t.name}" oninput="window.AlbumApp.updateTrack(${i},'name',this.value)" style="flex:1;">
-                <input class="track-input-features" type="text" value="${t.features||''}" oninput="window.AlbumApp.updateTrack(${i},'features',this.value)" placeholder="+ feat. (artista)" title="Artista(s) invitado(s) en este track — separados por coma. La nota contará también en su perfil." style="width:130px;font-size:11px;color:#93c5fd;background:#0b0f15;border:1px solid #333;border-radius:4px;padding:6px;">
+                <input class="track-input-features" type="text" value="${t.features||''}" oninput="window.AlbumApp.updateTrack(${i},'features',this.value)" placeholder="+ feat. (artista)" title="Artista(s) invitado(s) en esta canción — separados por coma. La nota contará también en su perfil." style="width:130px;font-size:11px;color:#93c5fd;background:#0b0f15;border:1px solid #333;border-radius:4px;padding:6px;">
                 ${rightControl}
                 <button class="btn-remove" onclick="window.AlbumApp.removeTrack(${i})">×</button>`;
             dom.trackEditor.appendChild(row);
@@ -4137,8 +4142,8 @@ window.AlbumApp = (function() {
                     legend:{display:false},
                     tooltip: {
                         callbacks: {
-                            title: (items) => state.tracks[items[0].dataIndex]?.name || `Track ${items[0].dataIndex + 1}`,
-                            label: (item) => `Nota: ${item.parsed.y.toFixed(1)}`
+                            title: (items) => state.tracks[items[0].dataIndex]?.name || tr(`Canción ${items[0].dataIndex + 1}`),
+                            label: (item) => tr(`Nota: ${item.parsed.y.toFixed(1)}`)
                         }
                     },
                     dragData:{
@@ -4467,6 +4472,12 @@ window.AlbumApp = (function() {
                     renderLibrary();
                     loginScreen.classList.add('open');
                 }
+            });
+
+            // Al cambiar de idioma, vuelve a pintar lo que depende de fechas/locale.
+            document.addEventListener('ara:langchange', () => {
+                if (document.getElementById('tab-explore')?.classList.contains('active')) renderExploreTab();
+                renderLibrary();
             });
 
             updateLibCount();

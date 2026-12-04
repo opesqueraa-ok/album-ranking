@@ -16,6 +16,7 @@
 * 🎨 **Color-Coding Dinámico:** Las calificaciones de las pistas se colorean automáticamente en el resumen final según su puntaje (Azul para 9+, Celeste para 8+, Verde para 7+, etc.).
 * 📸 **Exportación a Imagen:** Convierte tu review en una elegante tarjeta "Editorial" en formato PNG con un solo clic, lista para compartir en X (Twitter), Instagram o Reddit.
 * 📱 **Soporte PWA (Progressive Web App):** Instálala en tu teléfono móvil directamente desde el navegador gracias a su `manifest.webmanifest`.
+* 🌐 **Español / English:** Un botón en la parte superior cambia toda la interfaz entre español e inglés (se recuerda tu elección). Las traducciones están en `i18n.js`.
 * 💿 **Soporte para Leaks/Mixtapes:** ¿El álbum no está en las bases de datos? Sube la portada manualmente y añade las pistas a tu gusto.
 
 ---
