@@ -517,6 +517,13 @@
     <div class="modal-content" style="max-width:380px; padding:35px; flex-direction:column;">
         <h2 style="margin:0 0 6px; text-align:center; font-family:'Lora',serif;">🔒 Album Rater</h2>
         <p style="color:var(--text-muted); font-size:13px; text-align:center; margin:0 0 25px;">Inicia sesión para acceder a tu biblioteca.</p>
+        <button id="btnGoogleLogin" style="width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:white; color:#1f2937; border:none; padding:12px; border-radius:6px; cursor:pointer; font-weight:700; font-size:14px;">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.7 2.3-8.7 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+            Continuar con Google
+        </button>
+        <div style="display:flex; align-items:center; gap:10px; margin:20px 0; color:var(--text-muted); font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">
+            <span style="flex:1; height:1px; background:var(--border);"></span>o con correo<span style="flex:1; height:1px; background:var(--border);"></span>
+        </div>
         <div class="input-group" style="margin-bottom:15px;">
             <label>Email</label>
             <input type="email" id="loginEmail" placeholder="tucorreo@ejemplo.com">
@@ -4394,11 +4401,39 @@ window.AlbumApp = (function() {
                     loginErrorEl.style.display = 'block';
                     return;
                 }
-                auth.signInWithEmailAndPassword(email, pass).catch(err => {
-                    loginErrorEl.textContent = '⚠️ ' + err.message;
-                    loginErrorEl.style.display = 'block';
-                });
+                auth.signInWithEmailAndPassword(email, pass).catch(err => showLoginError(err));
             }
+
+            // Inicio con Google: cualquiera con cuenta de Google entra y tiene su propia biblioteca vacía.
+            function loginErrorText(err) {
+                const msgs = {
+                    'auth/unauthorized-domain': 'Este sitio todavía no está autorizado en Firebase (Authentication → Settings → Authorized domains).',
+                    'auth/operation-not-allowed': 'El inicio con Google no está activado en Firebase (Authentication → Sign-in method → Google).',
+                    'auth/network-request-failed': 'Sin conexión. Revisa tu internet e intenta de nuevo.',
+                    'auth/account-exists-with-different-credential': 'Ya existe una cuenta con ese correo. Entra con correo y contraseña.',
+                    'auth/wrong-password': 'Correo o contraseña incorrectos.',
+                    'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+                    'auth/user-not-found': 'No existe una cuenta con ese correo. Usa "Continuar con Google".'
+                };
+                return '⚠️ ' + (msgs[err.code] || err.message);
+            }
+            function showLoginError(err) {
+                if (!err || err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
+                loginErrorEl.textContent = loginErrorText(err);
+                loginErrorEl.style.display = 'block';
+            }
+            document.getElementById('btnGoogleLogin').addEventListener('click', () => {
+                loginErrorEl.style.display = 'none';
+                const provider = new firebase.auth.GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                auth.signInWithPopup(provider).catch(err => {
+                    // En algunos celulares las ventanas emergentes se bloquean: se usa redirección.
+                    if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
+                        auth.signInWithRedirect(provider).catch(showLoginError);
+                    } else showLoginError(err);
+                });
+            });
+            auth.getRedirectResult().catch(showLoginError);
 
             document.getElementById('btnLogin').addEventListener('click', doLogin);
             document.getElementById('loginPassword').addEventListener('keypress', e => { if (e.key === 'Enter') doLogin(); });
@@ -4409,6 +4444,8 @@ window.AlbumApp = (function() {
             auth.onAuthStateChanged(user => {
                 if (user) {
                     currentUid = user.uid;
+                    const who = user.displayName || user.email || '';
+                    document.getElementById('btnLogout').title = who ? `Cerrar sesión (${who})` : 'Cerrar sesión';
                     libraryDocRef = db.collection('users').doc(currentUid).collection('ara').doc('mainLibrary');
                     loginScreen.classList.remove('open');
                     loginErrorEl.style.display = 'none';
